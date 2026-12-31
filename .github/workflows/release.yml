@@ -1,0 +1,120 @@
+name: Release Portable Artifact
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 0.1.0). Defaults to tag."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build, Package & Upload Portable ZIP (win_x64)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not [string]::IsNullOrWhiteSpace($env:INPUT_VERSION)) {
+            $ver = $env:INPUT_VERSION.Trim().TrimStart('v')
+            $tag = "v$ver"
+          } elseif ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}".StartsWith("v")) {
+            $tag = "${{ github.ref_name }}"
+            $ver = $tag.TrimStart('v')
+          } else {
+            throw "Release tag or version input is required."
+          }
+
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid SemVer version: $ver"
+          }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: clippy, rustfmt
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Verify fmt, clippy, and tests
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Build release binary
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Package RustAudioMixer portable ZIP and SHA256SUMS.txt
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = $env:RELEASE_VERSION
+          $stageDir = "release-stage"
+          $outDir = "release-artifacts"
+          New-Item -ItemType Directory -Force -Path $stageDir, $outDir | Out-Null
+
+          Copy-Item "target/x86_64-pc-windows-msvc/release/rust_audio_mixer.exe" "$stageDir/rust_audio_mixer.exe"
+          Copy-Item "LICENSE" "$stageDir/LICENSE"
+          Copy-Item "README.md" "$stageDir/README.md"
+
+          $zipName = "RustAudioMixer_${ver}_win_x64_portable.zip"
+          $zipPath = Join-Path $outDir $zipName
+          Compress-Archive -Path "$stageDir/*" -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zipName" | Set-Content -Path (Join-Path $outDir "SHA256SUMS.txt") -Encoding ascii
+
+      - name: Upload assets to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $repo = "${{ github.repository }}"
+          $zipPath = "release-artifacts/RustAudioMixer_$($env:RELEASE_VERSION)_win_x64_portable.zip"
+          $sumsPath = "release-artifacts/SHA256SUMS.txt"
+
+          gh release view "$env:RELEASE_TAG" --repo $repo *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$env:RELEASE_TAG" --repo $repo --title "Rust Audio Mixer v$($env:RELEASE_VERSION)" --generate-notes
+          }
+
+          gh release upload "$env:RELEASE_TAG" $zipPath $sumsPath --repo $repo --clobber
