@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Protect main from accidental direct pushes.
+set -euo pipefail
+
+if [ "${ALLOW_PUSH_MAIN:-0}" = "1" ]; then
+  exit 0
+fi
+
+while read -r _local_ref _local_oid remote_ref _remote_oid; do
+  [ -n "${remote_ref:-}" ] || continue
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: direct push to 'main' is blocked. Open a pull request instead (or set ALLOW_PUSH_MAIN=1)." >&2
+    exit 1
+  fi
+done
