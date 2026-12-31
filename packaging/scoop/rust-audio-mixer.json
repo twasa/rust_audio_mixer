@@ -1,0 +1,30 @@
+{
+    "version": "0.1.0",
+    "description": "Lightweight native Windows audio volume mixer and output device switcher built in pure Rust.",
+    "homepage": "https://github.com/twasa/rust_audio_mixer",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/twasa/rust_audio_mixer/releases/download/v0.1.0/RustAudioMixer_0.1.0_win_x64_portable.zip",
+            "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+    },
+    "bin": "rust_audio_mixer.exe",
+    "shortcuts": [
+        [
+            "rust_audio_mixer.exe",
+            "Rust Audio Mixer"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/twasa/rust_audio_mixer/releases/download/v$version/RustAudioMixer_$version_win_x64_portable.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    }
+}
