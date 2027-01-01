@@ -3,6 +3,7 @@
 pub mod autostart;
 pub mod dwm_theme;
 pub mod icon_resolver;
+pub mod single_instance;
 pub mod tray;
 
 use thiserror::Error;
@@ -18,6 +19,9 @@ pub enum PlatformError {
 
     #[error("tray error: {0}")]
     Tray(String),
+
+    #[error("single-instance error: {0}")]
+    SingleInstance(String),
 }
 
 pub use autostart::{
@@ -32,5 +36,8 @@ pub use dwm_theme::{
 pub use icon_resolver::{
     expand_env_vars, parse_resource_path, premultiply_bgra_in_place, IconBitmap, IconResolver,
     ResourceIconSpec, DEFAULT_ICON_SIZE,
+};
+pub use single_instance::{
+    notify_existing_instance, show_flyout_message, SingleInstanceGuard, SINGLE_INSTANCE_MUTEX_NAME,
 };
 pub use tray::{TrayIcon, TrayMenuAction, TRAY_TOOLTIP, WM_TRAY_ICON};

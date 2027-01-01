@@ -34,6 +34,9 @@ use crate::ui::layout::{
 use crate::ui::renderer::{FlyoutRenderer, RenderContext, UiError, UiIconBitmap, UiResult};
 use crate::ui::theme::{UiMetrics, UiTheme};
 
+/// Win32 window class name registered for the flyout window.
+pub const FLYOUT_WINDOW_CLASS: &str = "RustAudioMixerFlyoutWindow";
+
 const WINDOW_CLASS_NAME: PCWSTR = w!("RustAudioMixerFlyoutWindow");
 const DEFAULT_MARGIN_DIP: f32 = 12.0;
 
