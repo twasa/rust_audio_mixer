@@ -499,23 +499,7 @@ impl FlyoutRenderer {
             session_id: session.session_id.clone(),
         };
 
-        // App icon (bitmap from cache, or clean vector fallback).
-        if let Some(Some(bitmap)) = self.icon_cache.get(&session.icon_key) {
-            unsafe {
-                ID2D1RenderTarget::DrawBitmap(
-                    dc,
-                    bitmap,
-                    Some(&to_d2d_rect(session.icon_rect)),
-                    if session.muted { 0.55 } else { 1.0 },
-                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
-                    None,
-                );
-            }
-        } else {
-            self.draw_fallback_app_icon(session.icon_rect, session.is_system_sounds, theme)?;
-        }
-
-        // Session mute button.
+        // Clickable App icon hover background (clicking the icon toggles mute/unmute).
         let mute_hovered = matches!(ctx.hover, HitTarget::MuteButton(t) if t == &target);
         if mute_hovered {
             let hover_brush = self.brush(theme.card_hover)?;
@@ -526,12 +510,27 @@ impl FlyoutRenderer {
                 &hover_brush,
             );
         }
-        self.draw_speaker_glyph(
-            session.mute_button_rect,
-            session.volume,
-            session.muted,
-            theme,
-        )?;
+
+        // App icon (bitmap from cache, or clean vector fallback), dimmed when muted.
+        if let Some(Some(bitmap)) = self.icon_cache.get(&session.icon_key) {
+            unsafe {
+                ID2D1RenderTarget::DrawBitmap(
+                    dc,
+                    bitmap,
+                    Some(&to_d2d_rect(session.icon_rect)),
+                    if session.muted { 0.42 } else { 1.0 },
+                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                    None,
+                );
+            }
+        } else {
+            self.draw_fallback_app_icon(session.icon_rect, session.is_system_sounds, theme)?;
+        }
+
+        // Crisp diagonal mute slash overlay over the App icon when muted.
+        if session.muted {
+            self.draw_icon_mute_slash(session.icon_rect, theme)?;
+        }
 
         // Session display name & percentage.
         let name_brush = self.brush(if session.muted {
@@ -844,6 +843,32 @@ impl FlyoutRenderer {
         };
         unsafe {
             dc.DrawEllipse(&ellipse, &fg, 1.5, None);
+        }
+        Ok(())
+    }
+
+    fn draw_icon_mute_slash(&self, rect: RectDip, theme: &UiTheme) -> UiResult<()> {
+        let dc = &self.gfx.d2d_context;
+        let inset = 2.5;
+        let p0 = D2D_POINT_2F {
+            x: rect.left + inset,
+            y: rect.top + inset,
+        };
+        let p1 = D2D_POINT_2F {
+            x: rect.right - inset,
+            y: rect.bottom - inset,
+        };
+        let halo_color = if theme.dark {
+            ColorF::from_rgb_u8(24, 24, 24, 0.85)
+        } else {
+            ColorF::from_rgb_u8(248, 248, 248, 0.90)
+        };
+        let halo_brush = self.brush(halo_color)?;
+        let slash_brush = self.brush(theme.muted_indicator)?;
+        let stroke = &self.gfx.round_stroke;
+        unsafe {
+            dc.DrawLine(p0, p1, &halo_brush, 4.0, stroke);
+            dc.DrawLine(p0, p1, &slash_brush, 2.0, stroke);
         }
         Ok(())
     }

@@ -150,6 +150,7 @@ impl UiMetrics {
     pub const DIVIDER_HEIGHT_DIP: f32 = 1.0;
 
     pub const ICON_SIZE_DIP: f32 = 24.0;
+    pub const ICON_BUTTON_SIZE_DIP: f32 = 32.0;
     pub const MUTE_BUTTON_SIZE_DIP: f32 = 28.0;
     pub const PERCENT_LABEL_WIDTH_DIP: f32 = 38.0;
     pub const DEFAULT_BADGE_WIDTH_DIP: f32 = 54.0;
