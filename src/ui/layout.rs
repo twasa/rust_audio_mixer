@@ -349,17 +349,17 @@ fn layout_session_row(
         UiMetrics::SESSION_ROW_HEIGHT_DIP,
     );
 
-    // App icon on the left, vertically centered.
-    let icon_size = UiMetrics::ICON_SIZE_DIP;
-    let icon_x = inner_left + 6.0;
-    let icon_y = row_rect.top + (row_rect.height() - icon_size) * 0.5;
-    let icon_rect = RectDip::from_xywh(icon_x, icon_y, icon_size, icon_size);
+    // Clickable App icon button on the left (toggles mute/unmute directly; no separate speaker icon).
+    let btn_size = UiMetrics::ICON_BUTTON_SIZE_DIP;
+    let btn_x = inner_left + 4.0;
+    let btn_y = row_rect.top + (row_rect.height() - btn_size) * 0.5;
+    let mute_button_rect = RectDip::from_xywh(btn_x, btn_y, btn_size, btn_size);
 
-    // Mute button right next to the icon.
-    let mute_size = UiMetrics::MUTE_BUTTON_SIZE_DIP;
-    let mute_x = icon_rect.right + 4.0;
-    let mute_y = row_rect.top + (row_rect.height() - mute_size) * 0.5;
-    let mute_button_rect = RectDip::from_xywh(mute_x, mute_y, mute_size, mute_size);
+    // App icon centered inside the clickable mute button rect.
+    let icon_size = UiMetrics::ICON_SIZE_DIP;
+    let icon_x = mute_button_rect.left + (btn_size - icon_size) * 0.5;
+    let icon_y = mute_button_rect.top + (btn_size - icon_size) * 0.5;
+    let icon_rect = RectDip::from_xywh(icon_x, icon_y, icon_size, icon_size);
 
     // Right column: percentage label vertically centered.
     let percent_rect = RectDip::new(
@@ -701,13 +701,27 @@ mod tests {
             other => panic!("expected device SliderTrack, got {other:?}"),
         }
 
-        // First session mute button & slider.
+        // First session: App icon itself is the mute/unmute target (no extra speaker column).
         let s0 = &d0.sessions[0];
+        assert!(s0.mute_button_rect.left < s0.icon_rect.left);
+        assert!(s0.mute_button_rect.right > s0.icon_rect.right);
+        assert!(s0.mute_button_rect.top < s0.icon_rect.top);
+        assert!(s0.mute_button_rect.bottom > s0.icon_rect.bottom);
+        assert!((s0.mute_button_rect.center_x() - s0.icon_rect.center_x()).abs() < 1e-4);
+        assert!((s0.mute_button_rect.center_y() - s0.icon_rect.center_y()).abs() < 1e-4);
+        assert!(
+            (s0.name_rect.left - (s0.mute_button_rect.right + UiMetrics::ITEM_GAP_DIP)).abs()
+                < 1e-4
+        );
+        assert!(
+            (s0.slider_rect.left - (s0.name_rect.left + UiMetrics::SLIDER_THUMB_RADIUS_DIP)).abs()
+                < 1e-4
+        );
         assert_eq!(
             hit_test(
                 &layout,
-                s0.mute_button_rect.center_x(),
-                s0.mute_button_rect.center_y(),
+                s0.icon_rect.center_x(),
+                s0.icon_rect.center_y(),
                 0.0
             ),
             HitTarget::MuteButton(SliderTarget::Session {
