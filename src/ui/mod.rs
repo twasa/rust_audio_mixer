@@ -11,4 +11,6 @@ pub use layout::{
 };
 pub use renderer::{FlyoutRenderer, RenderContext, UiError, UiIconBitmap, UiResult};
 pub use theme::{ColorF, UiMetrics, UiTheme};
-pub use window::{compute_flyout_rect, FlyoutController, FlyoutWindow, UiHost};
+pub use window::{
+    compute_flyout_rect, FlyoutController, FlyoutWindow, UiHost, FLYOUT_WINDOW_CLASS,
+};

@@ -13,10 +13,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::audio::AudioEngineHandle;
 use crate::domain::{AudioCommand, AudioEvent, IconKey};
 use crate::platform::{
-    apply_window_backdrop, detect_system_theme, is_autostart_enabled, set_autostart_enabled,
-    IconResolver, SystemTheme, TrayIcon, TrayMenuAction, WM_TRAY_ICON,
+    apply_window_backdrop, detect_system_theme, is_autostart_enabled, notify_existing_instance,
+    set_autostart_enabled, show_flyout_message, IconResolver, SingleInstanceGuard, SystemTheme,
+    TrayIcon, TrayMenuAction, SINGLE_INSTANCE_MUTEX_NAME, WM_TRAY_ICON,
 };
-use crate::ui::{FlyoutController, FlyoutWindow, UiHost, UiIconBitmap};
+use crate::ui::{FlyoutController, FlyoutWindow, UiHost, UiIconBitmap, FLYOUT_WINDOW_CLASS};
 
 /// Custom Win32 message posted by the audio MTA worker to wake the STA UI thread.
 pub const WM_APP_AUDIO_EVENT: u32 = WM_APP + 2;
@@ -185,6 +186,14 @@ impl UiHost for AppHost {
             return Some(LRESULT(0));
         }
 
+        let show_flyout_msg = show_flyout_message();
+        if show_flyout_msg != 0 && msg == show_flyout_msg {
+            debug!("second instance requested flyout wakeup");
+            let anchor = self.resolve_tray_anchor();
+            ctrl.show_at(anchor, self);
+            return Some(LRESULT(0));
+        }
+
         let taskbar_created = self
             .tray
             .as_ref()
@@ -206,6 +215,15 @@ impl UiHost for AppHost {
 
 /// Entry point for the Windows system-tray audio mixer runtime.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(_single_instance) = SingleInstanceGuard::acquire(SINGLE_INSTANCE_MUTEX_NAME)? else {
+        let notified = notify_existing_instance(FLYOUT_WINDOW_CLASS);
+        info!(
+            notified,
+            "another rust_audio_mixer instance is already running; exiting duplicate instance"
+        );
+        return Ok(());
+    };
+
     let _com_sta = ComStaGuard::init()?;
     info!("starting rust_audio_mixer");
 
